@@ -17,6 +17,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/artpar/manifold/internal/ooxml"
 )
 
 func docxDestinationName(id string) string {
@@ -219,6 +221,8 @@ const strictWordNS = "http://purl.oclc.org/ooxml/wordprocessingml/main"
 const relNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 type xmlNode struct {
+	// Byte ranges address the original UTF-8 input, including any BOM, or the
+	// normalized buffer for UTF-16. PPTX writers normalize before slicing.
 	rawStart, rawEnd int64
 	Name             xml.Name
 	Attr             []xml.Attr
@@ -227,14 +231,24 @@ type xmlNode struct {
 }
 
 func parseXML(ctx context.Context, b []byte) (*xmlNode, error) {
-	dec := xml.NewDecoder(bytes.NewReader(b))
+	payload := bytes.TrimPrefix(b, []byte(ooxml.UTF8BOM))
+	base := int64(len(b) - len(payload))
+	// Only inspect the original part for a UTF-16 signature.
+	if base == 0 {
+		var err error
+		payload, err = ooxml.NormalizeUTF16(b)
+		if err != nil {
+			return nil, err
+		}
+	}
+	dec := xml.NewDecoder(bytes.NewReader(payload))
 	var root *xmlNode
 	stack := []*xmlNode{}
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		startOffset := dec.InputOffset()
+		startOffset := base + dec.InputOffset()
 		t, err := dec.Token()
 		if err == io.EOF {
 			break
@@ -277,7 +291,7 @@ func parseXML(ctx context.Context, b []byte) (*xmlNode, error) {
 			if len(stack) == 0 {
 				return nil, errors.New("unexpected XML closing element")
 			}
-			stack[len(stack)-1].rawEnd = dec.InputOffset()
+			stack[len(stack)-1].rawEnd = base + dec.InputOffset()
 			stack = stack[:len(stack)-1]
 		case xml.Directive:
 			return nil, errors.New("XML directives are not supported")

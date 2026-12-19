@@ -766,6 +766,33 @@ func TestXMLDuplicateExpandedAttributesReject(t *testing.T) {
 	}
 }
 
+func TestXMLLeadingBOMAndOriginalOffsets(t *testing.T) {
+	const bom = "\ufeff"
+	const rootXML = `<r><n/>visible&#xFEFF;text</r>`
+	for _, declaration := range []string{"", `<?xml version="1.0" encoding="UTF-8"?>`} {
+		input := bom + declaration + rootXML
+		root, err := parseXML(t.Context(), []byte(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		child := root.child("n")
+		if input[root.rawStart:root.rawEnd] != rootXML || input[child.rawStart:child.rawEnd] != "<n/>" || root.Text != "visible\ufefftext" {
+			t.Fatal("XML ranges or element text changed")
+		}
+	}
+	for _, input := range []string{
+		bom + bom + rootXML,
+		" " + bom + rootXML,
+		`<?xml version="1.0"?>` + bom + rootXML,
+		rootXML + bom,
+		"text" + `<?xml version="1.0"?>` + rootXML,
+	} {
+		if _, err := parseXML(t.Context(), []byte(input)); err == nil {
+			t.Fatalf("accepted text or misplaced BOM outside the root: %q", input)
+		}
+	}
+}
+
 func TestDOCXFractionalComplexScriptSize(t *testing.T) {
 	d := &Document{Blocks: []Block{{Kind: Paragraph, Direction: "rtl", Runs: []Run{{Text: "مرحبا", FontSize: 13.333, ComplexScript: true, Direction: "rtl", Language: "ar", FontFamily: "DejaVu Sans", Bold: true}}}}}
 	var out bytes.Buffer

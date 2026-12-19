@@ -32,6 +32,14 @@ licenses. Existing public source types and signatures remain available.
 
 ## Conversion flow
 
+`internal/ooxml` handles BOM-marked UTF-16 for DOCX and both PPTX entry points.
+The shared tree parser consumes one leading UTF-8 BOM and keeps node ranges
+relative to the original UTF-8 bytes. PPTX uses normalized UTF-8 buffers when
+editing UTF-16 parts, so byte ranges and replacement text use the same encoding.
+Unedited parts keep the original ZIP member bytes in source provenance and output.
+Malformed PPTX core properties produce a part-specific diagnostic during
+central extraction, which can still return the slides.
+
 Read validates input and constructs the typed tree. SF is the versioned established
 ProseMirror JSON profile, implemented entirely in Go. Renderers consume the same
 tree. Writers stage output and require explicit `AllowLossy` acknowledgement of

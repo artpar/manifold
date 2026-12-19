@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	"github.com/artpar/manifold/internal/presentation/inspect"
 	"github.com/artpar/manifold/internal/presentation/model"
 	"github.com/artpar/manifold/internal/presentation/pptx"
@@ -274,7 +275,7 @@ func applyDescriptionUpdate(pkg *pptx.Package, spec model.EditSpec, matches []mo
 }
 
 func replaceDescriptionAttributes(data []byte, replacement string) ([]byte, int, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	count := 0
@@ -327,7 +328,7 @@ type shapeState struct {
 }
 
 func replaceShapeText(data []byte, shapeID string, oldText string, replacement string, wholeObject bool) ([]byte, int, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	var shapes []shapeState
@@ -398,7 +399,7 @@ func replaceShapeText(data []byte, shapeID string, oldText string, replacement s
 }
 
 func replaceFirstTextObject(data []byte, replacement string) ([]byte, int, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	count := 0
@@ -451,7 +452,7 @@ func replaceCoreProperty(data []byte, property string, replacement string) ([]by
 		return nil, 0, fmt.Errorf("unsupported metadata property %q", property)
 	}
 
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	count := 0
@@ -509,7 +510,7 @@ func replaceExtendedPropertyText(pkg *pptx.Package, oldText string, replacement 
 }
 
 func replaceExactTextElements(data []byte, oldText string, replacement string) ([]byte, int, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	count := 0
@@ -682,7 +683,7 @@ func slideDescriptionsContain(pkg *pptx.Package, slidePart string, text string) 
 	if !ok {
 		return false
 	}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	for {
 		token, err := decoder.Token()
 		if err != nil {

@@ -1,7 +1,6 @@
 package render
 
 import (
-	"bytes"
 	"encoding/xml"
 	"image"
 	"image/color"
@@ -10,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	"github.com/artpar/manifold/internal/presentation/pptx"
 )
 
@@ -178,7 +178,7 @@ func inheritedBackgroundWithThemeResolver(pkg *pptx.Package, renderParts []strin
 
 func parseSlideSize(data []byte) slideSize {
 	size := slideSize{CX: defaultSlideCX, CY: defaultSlideCY}
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	for {
 		token, err := decoder.Token()
 		if err != nil {

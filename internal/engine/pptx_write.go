@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	opc "github.com/artpar/manifold/internal/presentation/pptx"
 )
 
@@ -53,7 +54,10 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 			return err
 		}
 	} else {
-		parts = blankPPTXParts(p, d.Metadata)
+		parts, err = blankPPTXParts(p, d.Metadata)
+		if err != nil {
+			return err
+		}
 		pkg, err = opc.FromParts(ctx, parts, "")
 		if err != nil {
 			return err
@@ -105,7 +109,10 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 		}
 	}
 	if needsBlank && parts["ppt/slideLayouts/manifold-blank.xml"] == nil {
-		blank := blankPPTXParts(p, d.Metadata)
+		blank, err := blankPPTXParts(p, d.Metadata)
+		if err != nil {
+			return err
+		}
 		for name, data := range blank {
 			if strings.HasPrefix(name, "ppt/slideLayouts/") || strings.HasPrefix(name, "ppt/slideMasters/") {
 				parts[name] = data
@@ -123,7 +130,11 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 			}
 		}
 		slideRels = append(slideRels, opc.Relationship{ID: relID, Type: opc.SlideMasterRelType, Target: relativePart(presentationPart, "ppt/slideMasters/manifold-blank.xml")})
-		root, e := parseXML(ctx, parts[presentationPart])
+		data, e := ooxml.NormalizeUTF16(parts[presentationPart])
+		if e != nil {
+			return e
+		}
+		root, e := parseXML(ctx, data)
 		if e != nil {
 			return e
 		}
@@ -138,7 +149,6 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 			}
 		}
 		entry := fmt.Sprintf(`<p:sldMasterId id="%d" r:id="%s"/>`, id, escape(relID))
-		data := parts[presentationPart]
 		if list != nil {
 			at := int(list.rawEnd) - len(`</p:sldMasterIdLst>`)
 			closeAt := bytes.LastIndex(data[list.rawStart:list.rawEnd], []byte(`</`))
@@ -196,7 +206,10 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 			}
 			var raw []byte
 			if hasOld {
-				raw = parts[part]
+				raw, err = ooxml.NormalizeUTF16(parts[part])
+				if err != nil {
+					return err
+				}
 			}
 			rels, _ := pkg.RelationshipsForPart(part)
 			if !hasOld {
@@ -246,7 +259,10 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 		if len(old.Unsupported) > 0 {
 			return fmt.Errorf("%w: edited resource has native features", ErrUnsupported)
 		}
-		raw := parts[resource.Part]
+		raw, err := ooxml.NormalizeUTF16(parts[resource.Part])
+		if err != nil {
+			return err
+		}
 		rels, _ := pkg.RelationshipsForPart(resource.Part)
 		content, updated, e := buildPPTXObjects(ctx, parts, resource.Part, resource.Objects, old.Objects, raw, rels)
 		if e != nil {
@@ -261,11 +277,14 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 		}
 	}
 	if !sameOrder {
-		root, err := parseXML(ctx, parts[presentationPart])
+		data, err := ooxml.NormalizeUTF16(parts[presentationPart])
 		if err != nil {
 			return err
 		}
-		data := parts[presentationPart]
+		root, err := parseXML(ctx, data)
+		if err != nil {
+			return err
+		}
 		sizeXML := fmt.Sprintf(`<p:sldSz cx="%d" cy="%d"/>`, int64(math.Round(p.Width*pptxEMU)), int64(math.Round(p.Height*pptxEMU)))
 		// Replace later source ranges first, using fresh parsing after each patch.
 		data, err = replacePPTXNode(ctx, data, "sldIdLst", `<p:sldIdLst>`+slideRefs.String()+`</p:sldIdLst>`)
@@ -284,7 +303,9 @@ func writePPTX(ctx context.Context, out io.Writer, d *Document, opts WriteOption
 	}
 
 	if original == nil || d.Metadata.Title != original.Metadata.Title || d.Metadata.Author != original.Metadata.Author || d.Metadata.Subject != original.Metadata.Subject {
-		writePPTXCore(parts, d.Metadata)
+		if err := writePPTXCore(parts, d.Metadata); err != nil {
+			return err
+		}
 	}
 	// Validate final structure before emitting any caller-visible bytes.
 	if _, err := opc.FromParts(ctx, parts, ""); err != nil {
@@ -625,7 +646,10 @@ func pptxObjectXML(parts map[string][]byte, part string, o SlideObject, rels []o
 	return `<p:sp><p:nvSpPr>` + nv + `<p:cNvSpPr txBox="1"/>` + nvProps + `</p:nvSpPr><p:spPr>` + xf + `<a:prstGeom prst="` + geometry + `"><a:avLst/></a:prstGeom>` + fill + stroke + `</p:spPr><p:txBody>` + pptxBodyProperties(o) + `<a:lstStyle/>` + body.String() + `</p:txBody></p:sp>`, rels, nil
 }
 func ensurePPTXContentType(parts map[string][]byte, part, ct string) {
-	data := parts["[Content_Types].xml"]
+	data, err := ooxml.NormalizeUTF16(parts["[Content_Types].xml"])
+	if err != nil {
+		return
+	}
 	root, err := parseXML(context.Background(), data)
 	if err != nil {
 		return
@@ -643,7 +667,7 @@ func ensurePPTXContentType(parts map[string][]byte, part, ct string) {
 	parts["[Content_Types].xml"] = append(append(append([]byte{}, data[:at]...), []byte(insert)...), data[at:]...)
 }
 
-func writePPTXCore(parts map[string][]byte, m Metadata) {
+func writePPTXCore(parts map[string][]byte, m Metadata) error {
 	key := "docProps/core.xml"
 	if root, err := parseXML(context.Background(), parts["_rels/.rels"]); err == nil {
 		for _, n := range root.all("Relationship") {
@@ -652,7 +676,10 @@ func writePPTXCore(parts map[string][]byte, m Metadata) {
 			}
 		}
 	}
-	data := parts[key]
+	data, err := ooxml.NormalizeUTF16(parts[key])
+	if err != nil {
+		return fmt.Errorf("PPTX %s: %w", key, err)
+	}
 	if len(data) == 0 {
 		data = []byte(`<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"></cp:coreProperties>`)
 	}
@@ -660,7 +687,7 @@ func writePPTXCore(parts map[string][]byte, m Metadata) {
 		replacement := `<dc:` + field.name + ` xmlns:dc="http://purl.org/dc/elements/1.1/">` + escape(field.value) + `</dc:` + field.name + `>`
 		root, err := parseXML(context.Background(), data)
 		if err != nil {
-			continue
+			return fmt.Errorf("PPTX %s: %w", key, err)
 		}
 		nodes := root.all(field.name)
 		if len(nodes) == 1 {
@@ -675,6 +702,7 @@ func writePPTXCore(parts map[string][]byte, m Metadata) {
 	}
 	parts[key] = data
 	ensurePPTXContentType(parts, key, "application/vnd.openxmlformats-package.core-properties+xml")
+	return nil
 }
 func pptxBodyProperties(o SlideObject) string {
 	v := PageMargins{}
@@ -692,7 +720,7 @@ func pptxBodyProperties(o SlideObject) string {
 	return fmt.Sprintf(`<a:bodyPr lIns="%d" tIns="%d" rIns="%d" bIns="%d" wrap="%s" anchor="%s"/>`, int64(math.Round(v.Left*pptxEMU)), int64(math.Round(v.Top*pptxEMU)), int64(math.Round(v.Right*pptxEMU)), int64(math.Round(v.Bottom*pptxEMU)), wrap, anchor)
 }
 
-func blankPPTXParts(p *Presentation, m Metadata) map[string][]byte {
+func blankPPTXParts(p *Presentation, m Metadata) (map[string][]byte, error) {
 	parts := map[string][]byte{"[Content_Types].xml": []byte(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>`)}
 	parts["_rels/.rels"] = pptxRelationships([]opc.Relationship{{ID: "rId1", Type: pptxRelBase + "officeDocument", Target: "ppt/presentation.xml"}, {ID: "rId2", Type: opc.CorePropertiesRelType, Target: "docProps/core.xml"}})
 	parts["ppt/presentation.xml"] = []byte(fmt.Sprintf(`<p:presentation %s><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster"/></p:sldMasterIdLst><p:sldIdLst></p:sldIdLst><p:sldSz cx="%d" cy="%d"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`, pptxNS, int64(p.Width*pptxEMU), int64(p.Height*pptxEMU)))
@@ -704,8 +732,7 @@ func blankPPTXParts(p *Presentation, m Metadata) map[string][]byte {
 	for _, item := range []struct{ part, kind string }{{"ppt/presentation.xml", "presentation.main"}, {"ppt/slideMasters/manifold-blank.xml", "slideMaster"}, {"ppt/slideLayouts/manifold-blank.xml", "slideLayout"}} {
 		ensurePPTXContentType(parts, item.part, pptxContentBase+item.kind+"+xml")
 	}
-	writePPTXCore(parts, m)
-	return parts
+	return parts, writePPTXCore(parts, m)
 }
 func writePPTXNotes(ctx context.Context, parts map[string][]byte, slidePart string, notes []Block) error {
 	rels := []opc.Relationship{}

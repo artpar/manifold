@@ -1,13 +1,14 @@
 package render
 
 import (
-	"bytes"
 	"encoding/xml"
 	"errors"
 	"image/color"
 	"math"
 	"sort"
 	"strings"
+
+	"github.com/artpar/manifold/internal/ooxml"
 )
 
 func collectSlideElements(data []byte) []slideElement {
@@ -66,7 +67,7 @@ func cloneParagraphStyleMap(styles map[int]paragraphStyle) map[int]paragraphStyl
 }
 
 func parseXMLNode(data []byte) (*xmlNode, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var stack []*xmlNode
 	var root *xmlNode
 	for {

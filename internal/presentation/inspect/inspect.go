@@ -1,7 +1,6 @@
 package inspect
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	"github.com/artpar/manifold/internal/presentation/model"
 	"github.com/artpar/manifold/internal/presentation/pptx"
 )
@@ -107,7 +107,7 @@ func visibleTextBlocks(slidePart string, data []byte) ([]model.TextBlock, error)
 }
 
 func textBlocks(partName string, objectID string, data []byte) ([]model.TextBlock, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var runs []string
 
 	for {
@@ -195,7 +195,7 @@ type shapeTextState struct {
 }
 
 func streamShapeTextBlocks(slidePart string, data []byte) ([]model.TextBlock, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var blocks []model.TextBlock
 	var shapes []shapeTextState
 	shapeIndex := 0
@@ -409,7 +409,7 @@ func inspectMetadata(pkg *pptx.Package) (model.Metadata, error) {
 }
 
 func parseCoreProperties(data []byte) (model.Metadata, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var metadata model.Metadata
 
 	for {
@@ -468,7 +468,7 @@ type commonSlideDataNameXML struct {
 
 func parseCommonSlideName(data []byte, label string) (string, error) {
 	var item commonSlideNameXML
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&item); err != nil {
+	if err := ooxml.NewDecoder(data).Decode(&item); err != nil {
 		return "", fmt.Errorf("parse %s name: %w", label, err)
 	}
 	return item.CommonSlideData.Name, nil

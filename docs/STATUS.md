@@ -1,12 +1,19 @@
 # Status and recovery
 
-Updated 2026-11-25. Read this, then ARCHITECTURE.md and DECISIONS.md.
+Updated 2026-12-19. Read this, then ARCHITECTURE.md and DECISIONS.md.
 
 Manifold is a standalone pure-Go document library and CLI, module
 `github.com/artpar/manifold`, package `manifold`, command `cmd/manifold`.
 The local checkout remains in the original `artpar/manydoc` directory.
 
 ## Current implementation
+
+Office XML readers accept a leading UTF-8 BOM and BOM-marked UTF-16 in either
+byte order. PPTX keeps untouched source parts byte-for-byte and writes edited
+UTF-16 parts as UTF-8. Central PPTX extraction reports unreadable core
+properties via `pptx_core_properties_invalid` while retaining the slides.
+The regression cases cover the DOCX package entry parts, PPTX read/edit
+round trips, and malformed core properties. See issues #1, #2, and #3.
 
 The v0.4.0 baseline and completed performance changes qualify seven pinned huge Internet originals for
 DOCX/PDF → canonical SF: **28/28 complete conversions**, including a 423 MB /
@@ -85,7 +92,8 @@ live bytes stay near 4,940 MiB despite fewer objects. All observed released heap
 remain below 1 MiB; this is not an RSS-return or long-lived service leak guarantee.
 
 Source is frozen at 4f32d78; subsequent report/KT/version commits do not change Go code.
-VERSION is 0.4.1. [The published release](https://github.com/artpar/manifold/releases/tag/v0.4.1)
+VERSION is 0.4.2 for the Office XML fixes above. The
+[published v0.4.1 performance release](https://github.com/artpar/manifold/releases/tag/v0.4.1)
 was produced by [run 45660838689](https://github.com/artpar/manifold/actions/runs/45660838689)
 at bdb8ed3 after all platform/race gates passed. Its tag resolves to that commit;
 all six archive checksums match GitHub asset SHA-256 digests. Existing tags stay unchanged.

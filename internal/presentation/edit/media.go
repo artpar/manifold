@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	"github.com/artpar/manifold/internal/presentation/model"
 	"github.com/artpar/manifold/internal/presentation/pptx"
 )
@@ -105,7 +106,7 @@ func applySimpleAddition(pkg *pptx.Package, spec model.EditSpec, matches []model
 }
 
 func nextShapeID(data []byte) (int, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	maxID := 1
 	for {
 		token, err := decoder.Token()
@@ -132,7 +133,7 @@ func nextShapeID(data []byte) (int, error) {
 }
 
 func appendShapeToSlide(data []byte, shapeXML []byte) ([]byte, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	inserted := false

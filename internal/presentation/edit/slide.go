@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/artpar/manifold/internal/ooxml"
 	"github.com/artpar/manifold/internal/presentation/model"
 	"github.com/artpar/manifold/internal/presentation/pptx"
 )
@@ -199,7 +200,7 @@ func writeSlideState(pkg *pptx.Package, state slideState) error {
 }
 
 func parseSlideRefs(data []byte) ([]slideRef, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var refs []slideRef
 	for {
 		token, err := decoder.Token()
@@ -234,7 +235,7 @@ func parseSlideRefs(data []byte) ([]slideRef, error) {
 }
 
 func writePresentationSlideRefs(data []byte, refs []slideRef) ([]byte, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder := ooxml.NewDecoder(data)
 	var output bytes.Buffer
 	encoder := xml.NewEncoder(&output)
 	for {
@@ -479,7 +480,7 @@ type contentTypeOverride struct {
 
 func readContentTypes(data []byte) (contentTypesDoc, error) {
 	var result contentTypesDoc
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&result); err != nil {
+	if err := ooxml.NewDecoder(data).Decode(&result); err != nil {
 		return contentTypesDoc{}, err
 	}
 	return result, nil

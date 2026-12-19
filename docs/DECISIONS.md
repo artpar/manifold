@@ -165,3 +165,9 @@ with the former implementation maps and qualification ledger.
   SF schema change. At the user's request, bump VERSION and let the existing
   checked GitHub Actions pipeline create/tag/package/publish; do not build or
   upload a workstation release or move the published v0.4.0 tag.
+
+- Accept Office XML in UTF-8 with an optional leading BOM or in BOM-marked UTF-16
+  in either byte order. Measure UTF-8 node offsets in the original part. When
+  editing UTF-16 PPTX XML, normalize the affected part to UTF-8 before measuring
+  offsets and applying edits. Preserve original bytes for untouched parts.
+  Surface unreadable PPTX core properties as a diagnostic while retaining the slides.

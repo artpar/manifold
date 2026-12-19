@@ -49,7 +49,8 @@ func presentationFromPackage(ctx context.Context, pkg *opc.Package) (*Document, 
 	d := &Document{Presentation: p, Layout: Layout{Width: w, Height: h, Margins: &PageMargins{}}}
 	for _, rel := range pkg.RootRelationships {
 		if rel.Type == opc.CorePropertiesRelType {
-			if n, e := parseXML(ctx, pkg.Parts[opc.ResolveTargetPart("", rel.Target)]); e == nil {
+			part := opc.ResolveTargetPart("", rel.Target)
+			if n, e := parseXML(ctx, pkg.Parts[part]); e == nil {
 				if t := n.child("title"); t != nil {
 					d.Metadata.Title = t.content()
 				}
@@ -59,6 +60,11 @@ func presentationFromPackage(ctx context.Context, pkg *opc.Package) (*Document, 
 				if t := n.child("subject"); t != nil {
 					d.Metadata.Subject = t.content()
 				}
+			} else {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+				d.warn("pptx_core_properties_invalid", fmt.Sprintf("PPTX %s: %v", part, e))
 			}
 		}
 	}

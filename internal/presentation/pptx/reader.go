@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/artpar/manifold/internal/ooxml"
 )
 
 const (
@@ -467,7 +469,7 @@ type contentTypeOverride struct {
 
 func parseContentTypes(data []byte) (ContentTypes, error) {
 	var raw contentTypesXML
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&raw); err != nil {
+	if err := ooxml.NewDecoder(data).Decode(&raw); err != nil {
 		return ContentTypes{}, err
 	}
 	result := ContentTypes{
@@ -496,7 +498,7 @@ type relationshipXML struct {
 
 func parseRelationships(data []byte) ([]Relationship, error) {
 	var raw relationshipsXML
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&raw); err != nil {
+	if err := ooxml.NewDecoder(data).Decode(&raw); err != nil {
 		return nil, err
 	}
 	relationships := make([]Relationship, 0, len(raw.Relationships))
@@ -581,7 +583,7 @@ func (s *slideIDXML) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) 
 
 func parsePresentationSlideIDs(data []byte) ([]string, error) {
 	var raw presentationXML
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&raw); err != nil {
+	if err := ooxml.NewDecoder(data).Decode(&raw); err != nil {
 		return nil, err
 	}
 	result := make([]string, 0, len(raw.SlideIDList.SlideIDs))
